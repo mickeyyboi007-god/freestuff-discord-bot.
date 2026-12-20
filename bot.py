@@ -3,6 +3,13 @@ import json
 import os
 import urllib.request
 import urllib.parse
+import json
+import os
+import urllib.request
+import urllib.parse
+
+# Epic Games notification role
+EPIC_ROLE_IDS = ["1584211305144000533"]
 
 API_URL = "https://www.gamerpower.net/api/giveaways?type=game"
 WEBHOOK_URL = os.environ["DISCORD_WEBHOOK_URL"]
@@ -98,7 +105,6 @@ def main():
 
     with open(IDS_FILE, "w") as file:
         json.dump(sorted(posted), file, indent=2)
-
-
 if __name__ == "__main__":
     main()
+
