@@ -22,8 +22,14 @@ def get_data(url):
         headers={"User-Agent": "FreeStuffDiscordBot/1.0"}
     )
    try:
+    try:
     with urllib.request.urlopen(request, timeout=30) as response:
         print("Posted:", title)
+
+except urllib.error.HTTPError as e:
+    print("Discord Error:", e.code)
+    print("Details:", e.read().decode())
+    raise
 
 except urllib.error.HTTPError as e:
     print("Discord Error:", e.code)
