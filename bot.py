@@ -7,7 +7,7 @@ import json
 import os
 import urllib.request
 import urllib.parse
-
+import urllib.error
 # Epic Games notification role
 EPIC_ROLE_IDS = ["1584211305144000533"]
 
@@ -21,8 +21,14 @@ def get_data(url):
         url,
         headers={"User-Agent": "FreeStuffDiscordBot/1.0"}
     )
+   try:
     with urllib.request.urlopen(request, timeout=30) as response:
-        return json.loads(response.read().decode())
+        print("Posted:", title)
+
+except urllib.error.HTTPError as e:
+    print("Discord Error:", e.code)
+    print("Details:", e.read().decode())
+    raise
 
 
 def send_embed(game):
