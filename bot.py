@@ -17,12 +17,27 @@ IDS_FILE = "posted_ids.json"
 
 
 def get_data(url):
-    request = urllib.request.Request(
+   request = urllib.request.Request(
         url,
         headers={"User-Agent": "FreeStuffDiscordBot/1.0"}
     )
-   try:
-    try:
+
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return json.loads(response.read().decode())
+    
+except urllib.error.HTTPError as e:
+    print("Discord Error:", e.code)
+    print("Details:", e.read().decode())
+    raise
+
+
+
+
+
+def send_embed(game):
+    title = game.get("title", "Free Game")
+    description = game.get("description", "Free game giveaway!")
+try:
     with urllib.request.urlopen(request, timeout=30) as response:
         print("Posted:", title)
 
@@ -30,17 +45,6 @@ except urllib.error.HTTPError as e:
     print("Discord Error:", e.code)
     print("Details:", e.read().decode())
     raise
-
-except urllib.error.HTTPError as e:
-    print("Discord Error:", e.code)
-    print("Details:", e.read().decode())
-    raise
-
-
-def send_embed(game):
-    title = game.get("title", "Free Game")
-    description = game.get("description", "Free game giveaway!")
-
     embed = {
         "title": title[:256],
         "url": game.get("open_giveaway_url"),
@@ -88,9 +92,14 @@ def send_embed(game):
         method="POST"
     )
 
+    try:
     with urllib.request.urlopen(request, timeout=30) as response:
         print("Posted:", title)
 
+except urllib.error.HTTPError as e:
+    print("Discord Error:", e.code)
+    print("Details:", e.read().decode())
+    raise
 
 def main():
     try:
@@ -99,11 +108,16 @@ def main():
     except (FileNotFoundError, json.JSONDecodeError):
         posted = set()
 
-    games = get_data(API_URL)
+    games =
+def get_data(url):
+    request = urllib.request.Request(
+        url,
+        headers={"User-Agent": "FreeStuffDiscordBot/1.0"
+    )
 
-    if not isinstance(games, list):
-        print("No game list returned.")
-        return
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return json.loads(response.read().decode())
+
 
     new_games = [
         game for game in games
@@ -114,6 +128,8 @@ def main():
     for game in new_games[:3]:
         send_embed(game)
         posted.add(str(game.get("id")))
+        
+
 
     with open(IDS_FILE, "w") as file:
         json.dump(sorted(posted), file, indent=2)
