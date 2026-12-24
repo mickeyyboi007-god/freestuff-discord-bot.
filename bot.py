@@ -1,105 +1,91 @@
 
 import json
 import os
-import urllib.request
-import urllib.parse
-import json
-import os
-import urllib.request
-import urllib.parse
 import urllib.error
+import urllib.request
+
 # Epic Games notification role
 EPIC_ROLE_IDS = ["1584211305144000533"]
 
-API_URL = "https://www.gamerpower.net/api/giveaways?type=game"
-WEBHOOK_URL = os.environ["DISCORD_WEBHOOK_URL"]
+API_URL = "https://www.gamerpower.com/api/giveaways?type=game"
+WEBHOOK_URL = os.environ["DISCORD_WEBHOOK_URL"].strip()
 IDS_FILE = "posted_ids.json"
+USER_AGENT = "DiscordBot (https://github.com, 1.0)"
 
 
 def get_data(url):
-   request = urllib.request.Request(
-        url,
-        headers={"User-Agent": "FreeStuffDiscordBot/1.0"}
-    )
-
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(request, timeout=30) as response:
-        return json.loads(response.read().decode())
-    
-except urllib.error.HTTPError as e:
-    print("Discord Error:", e.code)
-    print("Details:", e.read().decode())
-    raise
-
-
-
+        return json.loads(response.read().decode("utf-8"))
 
 
 def send_embed(game):
     title = game.get("title", "Free Game")
-    description = game.get("description", "Free game giveaway!")
-try:
-    with urllib.request.urlopen(request, timeout=30) as response:
-        print("Posted:", title)
+    platforms = game.get("platforms") or "PC"
+    worth = game.get("worth")
+    end_date = game.get("end_date")
 
-except urllib.error.HTTPError as e:
-    print("Discord Error:", e.code)
-    print("Details:", e.read().decode())
-    raise
     embed = {
         "title": title[:256],
         "url": game.get("open_giveaway_url"),
-        "description": description[:1800],
+        "description": (game.get("description") or "Free game giveaway!")[:1800],
         "color": 0xE84A65,
-        "thumbnail": {
-            "url": game.get("thumbnail", "")
-        },
-        "image": {
-            "url": game.get("image", "")
-        },
         "fields": [
             {
                 "name": "PRICE",
-                "value": game.get("worth") or "Free",
-                "inline": True
+                "value": worth if worth not in (None, "", "N/A") else "Free",
+                "inline": True,
             },
             {
                 "name": "PLATFORM",
-                "value": game.get("platforms", "PC"),
-                "inline": True
+                "value": platforms[:1024],
+                "inline": True,
             },
             {
                 "name": "OFFER ENDS",
-                "value": game.get("end_date") or "Limited offer",
-                "inline": True
-            }
+                "value": end_date if end_date not in (None, "", "N/A") else "Limited offer",
+                "inline": True,
+            },
         ],
-        "footer": {
-            "text": "FreeStuff • Game deals powered by GamerPower"
-        }
+        "footer": {"text": "FreeStuff • Game deals powered by GamerPower.com"},
     }
+
+    # Discord rejects empty image URLs, so add them only if present
+    for key in ("thumbnail", "image"):
+        if game.get(key):
+            embed[key] = {"url": game[key]}
 
     payload = {
         "username": "FreeStuff",
         "embeds": [embed],
-        "allowed_mentions": {"parse": []}
+        "allowed_mentions": {"parse": []},
     }
 
-    data = json.dumps(payload).encode("utf-8")
+    # Ping the role for Epic Games offers
+    if "Epic Games" in platforms:
+        payload["content"] = " ".join(f"<@&{role}>" for role in EPIC_ROLE_IDS)
+        payload["allowed_mentions"]["roles"] = EPIC_ROLE_IDS
+
     request = urllib.request.Request(
         WEBHOOK_URL,
-        data=data,
-        headers={"Content-Type": "application/json"},
-        method="POST"
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json", "User-Agent": USER_AGENT},
+        method="POST",
     )
 
     try:
-    with urllib.request.urlopen(request, timeout=30) as response:
-        print("Posted:", title)
+        with urllib.request.urlopen(request, timeout=30):
+            print("Posted:", title)
+    except urllib.error.HTTPError as e:
+        print("Discord Error:", e.code)
+        print("Details:", e.read().decode(errors="replace"))
+        raise
 
-except urllib.error.HTTPError as e:
-    print("Discord Error:", e.code)
-    print("Details:", e.read().decode())
-    raise
+
+def save_ids(posted):
+    with open(IDS_FILE, "w") as file:
+        json.dump(sorted(posted), file, indent=2)
+
 
 def main():
     try:
@@ -108,31 +94,22 @@ def main():
     except (FileNotFoundError, json.JSONDecodeError):
         posted = set()
 
-    games =
-def get_data(url):
-    request = urllib.request.Request(
-        url,
-        headers={"User-Agent": "FreeStuffDiscordBot/1.0"
-    )
+    games = get_data(API_URL)
+    if not isinstance(games, list):
+        print("No giveaways found:", games)
+        return
 
-    with urllib.request.urlopen(request, timeout=30) as response:
-        return json.loads(response.read().decode())
+    new_games = [g for g in games if str(g.get("id")) not in posted]
 
-
-    new_games = [
-        game for game in games
-        if str(game.get("id")) not in posted
-    ]
-
-    # Limit the first run to avoid flooding the channel.
+    # Post at most 3 per run to avoid flooding the channel
     for game in new_games[:3]:
         send_embed(game)
         posted.add(str(game.get("id")))
-        
+        save_ids(posted)
+
+    # Make sure the file exists even when there is nothing new
+    save_ids(posted)
 
 
-    with open(IDS_FILE, "w") as file:
-        json.dump(sorted(posted), file, indent=2)
 if __name__ == "__main__":
     main()
-
